@@ -14,11 +14,13 @@ from src.athena_client import run_athena_query
 from src.prompts import SYSTEM_PLANNER, SYSTEM_SQLGEN, SYSTEM_SYNTH, SYSTEM_STRATEGIST
 
 MODEL = "claude-sonnet-5"
+# Covers thinking plus the answer; you're billed only for tokens actually used.
+MAX_TOKENS = 16000
 
 
 # ---------- low-level helpers ----------
 
-def call_claude(client: Anthropic, system: str, user_text: str, max_tokens: int = 1000) -> str:
+def call_claude(client: Anthropic, system: str, user_text: str, max_tokens: int = MAX_TOKENS) -> str:
     response = client.messages.create(
         model=MODEL,
         max_tokens=max_tokens,
@@ -28,7 +30,7 @@ def call_claude(client: Anthropic, system: str, user_text: str, max_tokens: int 
     for block in response.content:
         if block.type == "text":
             return block.text
-    return ""
+    raise RuntimeError(f"Claude returned no text (stop_reason={response.stop_reason})")
 
 
 def strip_fences(text: str) -> str:
@@ -53,7 +55,7 @@ def extract_sql(text: str) -> str:
     return strip_fences(text)
 
 
-def call_claude_json_with_retry(client, trace, node, system, user_text, max_tokens, max_retries=2):
+def call_claude_json_with_retry(client, trace, node, system, user_text, max_tokens=MAX_TOKENS, max_retries=2):
     """Same self-correction pattern as the SQL generator: if the response isn't
     valid JSON, send the parse error back to Claude and ask for a fix."""
     last_raw, last_err = None, None
@@ -107,7 +109,7 @@ def generate_and_run_sql(client, conn, trace, subq, max_retries=2):
                 f"Return a corrected query. Only the SQL."
             )
         try:
-            raw = call_claude(client, SYSTEM_SQLGEN, user_msg, max_tokens=900)
+            raw = call_claude(client, SYSTEM_SQLGEN, user_msg)
         except Exception as e:
             trace.log("sql_generator", {"sub_question": subq["question"]}, user_msg,
                        None, None, "error", str(e), attempt)
@@ -151,7 +153,7 @@ def planner_node(state: dict, client: Anthropic) -> dict:
     trace = state["trace"]
     try:
         subquestions = call_claude_json_with_retry(
-            client, trace, "planner", SYSTEM_PLANNER, state["seed_question"], max_tokens=700
+            client, trace, "planner", SYSTEM_PLANNER, state["seed_question"]
         )
         return {**state, "subquestions": subquestions, "error": None}
     except Exception as e:
@@ -180,7 +182,7 @@ def synthesizer_node(state: dict, client: Anthropic) -> dict:
     try:
         user_msg = f"Seed question: {state['seed_question']}\n\n" + "\n".join(state["results_for_prompt"])
         findings = call_claude_json_with_retry(
-            client, trace, "synthesizer", SYSTEM_SYNTH, user_msg, max_tokens=2000
+            client, trace, "synthesizer", SYSTEM_SYNTH, user_msg
         )
         return {**state, "findings": findings, "error": None}
     except Exception as e:
@@ -195,7 +197,7 @@ def strategist_node(state: dict, client: Anthropic) -> dict:
             f"Findings:\n{json.dumps(state['findings'], indent=2)}"
         )
         memo = call_claude_json_with_retry(
-            client, trace, "strategist", SYSTEM_STRATEGIST, user_msg, max_tokens=2000
+            client, trace, "strategist", SYSTEM_STRATEGIST, user_msg
         )
         return {**state, "memo": memo, "error": None}
     except Exception as e:
