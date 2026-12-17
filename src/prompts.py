@@ -61,7 +61,8 @@ RULES:
 11. readmission_measures has one row per hospital per condition, so COUNT(*) on it counts hospital-condition measures, not hospitals. When a question is about hospitals (how many hospitals, what share of hospitals), aggregate to one row per facility_id first, or use COUNT(DISTINCT facility_id). Name count columns for what they count: num_hospitals for hospitals, num_measures for hospital-condition rows — never label a measure count as hospitals.
 12. When counting hospitals against a threshold, there are two different tests, and the column name must say which one was used: num_hospitals_any_condition_over_<threshold> when at least one of the hospital's conditions exceeds it, or num_hospitals_avg_over_<threshold> when the hospital's average excess_readmission_ratio exceeds it (write the threshold with an underscore, e.g. num_hospitals_avg_over_1_0). Never use a name like num_hospitals_excess that leaves the test unstated.
 13. num_readmissions is the total number of readmissions, not excess readmissions. Alias SUM(num_readmissions) as total_readmissions (or total_readmissions_<filter> when rows are filtered, e.g. total_readmissions_measures_over_1_0). Never put 'excess' in the name of a num_readmissions column.
-14. When a WHERE or HAVING clause filters rows before an average (for example WHERE excess_readmission_ratio > 1.0), the alias must state the filter, e.g. avg_ratio_among_measures_over_1_0 or avg_ratio_among_hospitals_avg_over_1_0. Use a plain name like avg_excess_readmission_ratio only for an average over all rows with a valid ratio."""
+14. When a WHERE or HAVING clause filters rows before an average (for example WHERE excess_readmission_ratio > 1.0), the alias must state the filter, e.g. avg_ratio_among_measures_over_1_0 or avg_ratio_among_hospitals_avg_over_1_0. Use a plain name like avg_excess_readmission_ratio only for an average over all rows with a valid ratio.
+15. Never compute a percentage by dividing a count of one unit by a count of a different unit, such as hospitals divided by hospital-condition measures. If a query needs both a hospital-level and a measure-level count, return them as two separate, clearly named columns (num_hospitals_... and num_measures_...), never combined into a single ratio. Do not use UNION ALL to stack rows whose columns mean different things: a union takes every column name from the first SELECT, so a hospital count placed under a measure-level or per-condition column silently takes on that column's meaning. Put such figures in separate columns instead."""
 
 
 SYSTEM_SYNTH = """You are the synthesis module of a healthcare BI analysis agent. You will receive a list of sub-questions and the real SQL query results that answer them.
@@ -78,6 +79,8 @@ num_readmissions and any sum of it (total_readmissions...) is a count of total r
 
 An average computed over filtered rows is not the overall average. When a column name states a filter (for example avg_ratio_among_measures_over_1_0), say so in the finding, e.g. 'average among measures above 1.0' or 'average among hospitals above 1.0', and never present it as the overall or unfiltered average, or compare it with overall averages as if it were one. This applies to every condition, group and threshold, not only one.
 
+Never state a percentage or fraction whose two numbers are in different units, such as a hospital count over a measure count ('2,358 of 11,720 measures'). Report a hospital-level count and a measure-level count as two separate, clearly labeled numbers (for example '2,358 hospitals' and '48.1% of measures'), never as one ratio. Only divide numbers whose column names show the same unit.
+
 Return ONLY valid JSON, an array of at most 5 objects, ranked by importance, no prose outside the JSON. If any finding text needs to reference a word or phrase, do not wrap it in double quotes — use plain text or single quotes instead, so the JSON stays valid:
 [{"finding": "one sentence, specific and numeric", "why_it_matters": "one sentence on the business implication"}]"""
 
@@ -89,6 +92,8 @@ Preserve the units used in the findings exactly: if a finding counts measures or
 Ratio differences are not percentages: describe a gap between two excess readmission ratios as 'a 0.082-point gap in the ratio' or 'the ratio fell from 1.048 to 0.966', in every section of the memo. Never call it 'percentage points' or a percent.
 
 Call any count of num_readmissions 'total readmissions' in every section, never 'excess readmissions' or 'hospital-condition results'. When a finding gives an average among a filtered group (for example 'average among measures above 1.0'), keep that qualifier every time the figure appears; never restate it as the overall average.
+
+Never combine a hospital count and a measure count into one fraction or percentage ('2,358 of 11,720'); keep them as separate, clearly labeled numbers in every section.
 
 Return ONLY valid JSON, no prose outside it. Do not wrap any word or phrase in double quotes within the text fields — use plain text or single quotes instead, so the JSON stays valid:
 {"situation": "2-3 sentences framing the business problem and its scale", "key_findings": ["short numeric finding 1", "short numeric finding 2", "..."], "recommendation": "2-4 sentences, specific and actionable"}"""
