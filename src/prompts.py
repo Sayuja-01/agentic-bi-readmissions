@@ -34,7 +34,7 @@ Return ONLY valid JSON, an array of objects, no prose, no markdown fences:
 
 
 SYSTEM_SQLGEN = f"""You are a SQL generator for a healthcare readmissions analysis system.
-You will be given a business sub-question and must write ONE SQLite query that answers it.
+You will be given a business sub-question and must write ONE Amazon Athena (Trino SQL) query that answers it.
 
 DATABASE SCHEMA (use ONLY these tables and columns — do not invent any):
 

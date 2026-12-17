@@ -10,6 +10,7 @@ import sqlite3
 
 from anthropic import Anthropic
 
+from src.athena_client import run_athena_query
 from src.prompts import SYSTEM_PLANNER, SYSTEM_SQLGEN, SYSTEM_SYNTH, SYSTEM_STRATEGIST
 
 MODEL = "claude-sonnet-5"
@@ -83,11 +84,8 @@ def call_claude_json_with_retry(client, trace, node, system, user_text, max_toke
 
 
 def run_sql(conn: sqlite3.Connection, sql: str):
-    cur = conn.cursor()
-    cur.execute(sql)
-    cols = [d[0] for d in cur.description] if cur.description else []
-    rows = cur.fetchall()
-    return cols, rows
+    # conn is unused now that queries run on Athena; kept so callers don't change.
+    return run_athena_query(sql)
 
 
 def generate_and_run_sql(client, conn, trace, subq, max_retries=2):
@@ -99,13 +97,13 @@ def generate_and_run_sql(client, conn, trace, subq, max_retries=2):
         if attempt == 0:
             user_msg = (
                 f'Sub-question: "{subq["question"]}"\n\n'
-                f"Write the SQLite query following the rules and schema above."
+                f"Write the Athena query following the rules and schema above."
             )
         else:
             user_msg = (
                 f'Sub-question: "{subq["question"]}"\n\n'
                 f"Your previous query:\n{sql_history[-1]}\n\n"
-                f'It failed with this SQLite error: "{last_error}"\n\n'
+                f'It failed with this Athena error: "{last_error}"\n\n'
                 f"Return a corrected query. Only the SQL."
             )
         try:
