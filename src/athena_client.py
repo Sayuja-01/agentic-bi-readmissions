@@ -5,12 +5,20 @@ as the original sqlite3-based run_sql(), so the rest of the pipeline
 doesn't need to change its expectations.
 """
 
+import os
 import time
 import boto3
 
-ATHENA_DATABASE = "hrrp_navigator"
-ATHENA_OUTPUT_LOCATION = "s3://sayuja-hrrp-navigator-data/athena-results/"
-ATHENA_REGION = "us-east-2"
+# Athena settings come from .env; read at query time because main() calls
+# load_dotenv() after this module is imported.
+ATHENA_SETTINGS = ("ATHENA_DATABASE", "ATHENA_OUTPUT_LOCATION", "ATHENA_REGION")
+
+
+def _athena_config():
+    missing = [name for name in ATHENA_SETTINGS if not os.getenv(name)]
+    if missing:
+        raise RuntimeError(f"Missing Athena settings in .env: {', '.join(missing)}")
+    return {name: os.environ[name] for name in ATHENA_SETTINGS}
 
 INT_TYPES = {"tinyint", "smallint", "integer", "int", "bigint"}
 FLOAT_TYPES = {"float", "real", "double", "decimal"}
@@ -33,12 +41,13 @@ def _convert(value, athena_type):
 
 
 def run_athena_query(sql: str, poll_interval=1.0, timeout=60):
-    client = boto3.client("athena", region_name=ATHENA_REGION)
+    config = _athena_config()
+    client = boto3.client("athena", region_name=config["ATHENA_REGION"])
 
     response = client.start_query_execution(
         QueryString=sql,
-        QueryExecutionContext={"Database": ATHENA_DATABASE},
-        ResultConfiguration={"OutputLocation": ATHENA_OUTPUT_LOCATION},
+        QueryExecutionContext={"Database": config["ATHENA_DATABASE"]},
+        ResultConfiguration={"OutputLocation": config["ATHENA_OUTPUT_LOCATION"]},
     )
     query_id = response["QueryExecutionId"]
 
