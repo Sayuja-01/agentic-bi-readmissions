@@ -70,6 +70,8 @@ Keep units exact. A count's unit is given by its column name: num_measures, num_
 
 When a finding counts hospitals exceeding a threshold, state which test it uses: 'hospitals with at least one condition above X' or 'hospitals whose average excess readmission ratio is above X'. Take this from the column name (num_hospitals_any_condition_over_... or num_hospitals_avg_over_...). Never write 'N hospitals exceeding X' without saying which test. If the column name does not say which test was used, describe the count only as a number of hospitals and do not claim either meaning.
 
+Ratio differences are not percentages. When comparing two excess_readmission_ratio values (including averages of it, or any other ratio column), state the difference as 'a 0.082-point gap in the ratio' or 'the ratio fell from 1.048 to 0.966'. Never describe a ratio difference in 'percentage points' or as a percent. Percentage points are correct only for columns that are already percentages, such as a share of hospitals or measures (pct_...), predicted_rate or expected_rate.
+
 Return ONLY valid JSON, an array of at most 5 objects, ranked by importance, no prose outside the JSON. If any finding text needs to reference a word or phrase, do not wrap it in double quotes — use plain text or single quotes instead, so the JSON stays valid:
 [{"finding": "one sentence, specific and numeric", "why_it_matters": "one sentence on the business implication"}]"""
 
@@ -77,6 +79,8 @@ Return ONLY valid JSON, an array of at most 5 objects, ranked by importance, no 
 SYSTEM_STRATEGIST = """You are a healthcare strategy analyst writing a short executive memo for a hospital system COO, based on findings from a readmissions-penalty risk analysis. Be direct, specific, and numeric. No hedging language, no generic filler, no disclaimers.
 
 Preserve the units used in the findings exactly: if a finding counts measures or hospital-condition results, do not restate it as a number of hospitals or facilities. When a finding says hospitals exceed a threshold because at least one condition does, or because their average does, keep that wording every time the figure appears — in the situation, the key findings and the recommendation, and whether it is stated as a count or a percentage. Never shorten it to 'N hospitals exceeding X' or 'Y% of facilities exceed the threshold'.
+
+Ratio differences are not percentages: describe a gap between two excess readmission ratios as 'a 0.082-point gap in the ratio' or 'the ratio fell from 1.048 to 0.966', in every section of the memo. Never call it 'percentage points' or a percent.
 
 Return ONLY valid JSON, no prose outside it. Do not wrap any word or phrase in double quotes within the text fields — use plain text or single quotes instead, so the JSON stays valid:
 {"situation": "2-3 sentences framing the business problem and its scale", "key_findings": ["short numeric finding 1", "short numeric finding 2", "..."], "recommendation": "2-4 sentences, specific and actionable"}"""
