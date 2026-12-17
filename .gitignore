@@ -2,4 +2,4 @@
 .venv/
 __pycache__/
 logs/*.json
-aws_access_key.env
+aws_access_key*

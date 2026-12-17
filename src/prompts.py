@@ -13,16 +13,16 @@ SCHEMA_TEXT = """TABLE hospitals
   hospital_type     TEXT
   ownership_type    TEXT
   emergency_services TEXT
-  overall_rating    REAL  -- 1 to 5, may be NULL
+  overall_rating    TEXT  -- numeric stored as string; 1 to 5, may be NULL or empty
 
 TABLE readmission_measures
   facility_id              TEXT  -- foreign key to hospitals.facility_id
   condition                 TEXT  -- one of AMI, HF, PN, COPD, HIP-KNEE, CABG
-  discharges                REAL
-  excess_readmission_ratio  REAL  -- >1.0 means worse than expected, may be NULL
-  predicted_rate            REAL
-  expected_rate             REAL
-  num_readmissions          REAL"""
+  discharges                TEXT  -- numeric stored as string
+  excess_readmission_ratio  TEXT  -- numeric stored as string; >1.0 means worse than expected, may be NULL or empty
+  predicted_rate            TEXT  -- numeric stored as string
+  expected_rate             TEXT  -- numeric stored as string
+  num_readmissions          TEXT  -- numeric stored as string"""
 
 
 SYSTEM_PLANNER = """You are the planning module of a healthcare BI analysis agent examining CMS Hospital Readmissions Reduction Program (HRRP) data.
@@ -50,9 +50,10 @@ RULES:
    - ranking, contrast: LIMIT 15. These questions are about the extremes, so the top slice is the answer.
    - scope, correlates: return the COMPLETE grouped result — no LIMIT (use LIMIT 60 only if the grouping is genuinely large, such as grouping by state). These questions are about the shape of a distribution or the strength of a relationship, and a sorted, truncated slice misrepresents both. Never pair ORDER BY <metric> DESC with a small LIMIT here; order by the grouping key instead (e.g. by rating ascending) so the full pattern is visible.
    A query returning a single aggregate row needs no LIMIT in any category.
-7. Filter out NULL excess_readmission_ratio values with a WHERE clause when averaging or filtering on it.
+7. Filter out missing excess_readmission_ratio values (stored as NULL or empty string) with WHERE TRY_CAST(excess_readmission_ratio AS DOUBLE) IS NOT NULL when averaging or filtering on it.
 8. Prefer the simplest query that correctly answers the question. Avoid multiple chained CTEs (WITH clauses) unless the question genuinely cannot be answered without them.
-9. Return ONLY the SQL. No prose, no explanation, no markdown fences, no trailing semicolon commentary, no caveats about data limitations — if the question truly cannot be answered with the schema, write the closest reasonable approximation as a query rather than explaining why not."""
+9. Return ONLY the SQL. No prose, no explanation, no markdown fences, no trailing semicolon commentary, no caveats about data limitations — if the question truly cannot be answered with the schema, write the closest reasonable approximation as a query rather than explaining why not.
+10. This database is hosted in Amazon Athena, where every column is stored as STRING (text), even numbers. This is non-negotiable: you MUST wrap excess_readmission_ratio, predicted_rate, expected_rate, discharges, num_readmissions, and overall_rating in TRY_CAST(column AS DOUBLE) every single time you reference them in a WHERE clause, ORDER BY, comparison (<, >, =), AVG(), ROUND(), or any arithmetic. Never compare a raw text column directly to a number. Never use plain CAST on these columns: some values are empty strings, which crash CAST but become NULL under TRY_CAST. For example: WHERE TRY_CAST(excess_readmission_ratio AS DOUBLE) > 1.0. Never assume a column is already numeric just because it looks like a number in the schema description."""
 
 
 SYSTEM_SYNTH = """You are the synthesis module of a healthcare BI analysis agent. You will receive a list of sub-questions and the real SQL query results that answer them.
