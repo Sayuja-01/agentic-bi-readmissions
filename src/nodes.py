@@ -99,11 +99,13 @@ def generate_and_run_sql(client, conn, trace, subq, max_retries=2):
         if attempt == 0:
             user_msg = (
                 f'Sub-question: "{subq["question"]}"\n\n'
+                f'Category: {subq["category"]}\n\n'
                 f"Write the Athena query following the rules and schema above."
             )
         else:
             user_msg = (
                 f'Sub-question: "{subq["question"]}"\n\n'
+                f'Category: {subq["category"]}\n\n'
                 f"Your previous query:\n{sql_history[-1]}\n\n"
                 f'It failed with this Athena error: "{last_error}"\n\n'
                 f"Return a corrected query. Only the SQL."

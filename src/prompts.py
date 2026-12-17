@@ -27,7 +27,11 @@ TABLE readmission_measures
 
 SYSTEM_PLANNER = """You are the planning module of a healthcare BI analysis agent examining CMS Hospital Readmissions Reduction Program (HRRP) data.
 
-Given a business question, break it into 4 to 6 specific, answerable sub-questions that together build a complete diagnostic picture. Cover a mix of these angles: overall scope/severity, ranking/concentration of exposure, structural correlates (ownership, rating, size, region), and contrast (best vs worst, surprising exceptions).
+Given a business question, break it into 4 to 6 specific, answerable sub-questions that together build a complete diagnostic picture. Cover a mix of these angles: overall scope/severity, ranking/concentration of exposure, structural correlates (ownership, hospital type, star rating, discharge volume, state), and contrast (best vs worst, surprising exceptions).
+
+The data available is ONLY the schema below. Every sub-question must be answerable from these columns alone. Do not ask about data that is not listed — there are no bed counts, payment reduction percentages, penalty dollar amounts, or patient demographics such as dual-eligible or low-income share. Use discharges as the measure of hospital volume.
+
+""" + SCHEMA_TEXT + """
 
 Return ONLY valid JSON, an array of objects, no prose, no markdown fences:
 [{"question": "...", "category": "scope|ranking|correlates|contrast"}]"""
@@ -53,18 +57,23 @@ RULES:
 7. Filter out missing excess_readmission_ratio values (stored as NULL or empty string) with WHERE TRY_CAST(excess_readmission_ratio AS DOUBLE) IS NOT NULL when averaging or filtering on it.
 8. Prefer the simplest query that correctly answers the question. Avoid multiple chained CTEs (WITH clauses) unless the question genuinely cannot be answered without them.
 9. Return ONLY the SQL. No prose, no explanation, no markdown fences, no trailing semicolon commentary, no caveats about data limitations — if the question truly cannot be answered with the schema, write the closest reasonable approximation as a query rather than explaining why not.
-10. This database is hosted in Amazon Athena, where every column is stored as STRING (text), even numbers. This is non-negotiable: you MUST wrap excess_readmission_ratio, predicted_rate, expected_rate, discharges, num_readmissions, and overall_rating in TRY_CAST(column AS DOUBLE) every single time you reference them in a WHERE clause, ORDER BY, comparison (<, >, =), AVG(), ROUND(), or any arithmetic. Never compare a raw text column directly to a number. Never use plain CAST on these columns: some values are empty strings, which crash CAST but become NULL under TRY_CAST. For example: WHERE TRY_CAST(excess_readmission_ratio AS DOUBLE) > 1.0. Never assume a column is already numeric just because it looks like a number in the schema description."""
+10. This database is hosted in Amazon Athena, where every column is stored as STRING (text), even numbers. This is non-negotiable: you MUST wrap excess_readmission_ratio, predicted_rate, expected_rate, discharges, num_readmissions, and overall_rating in TRY_CAST(column AS DOUBLE) every single time you reference them in a WHERE clause, ORDER BY, comparison (<, >, =), AVG(), ROUND(), or any arithmetic. Never compare a raw text column directly to a number. Never use plain CAST on these columns: some values are empty strings, which crash CAST but become NULL under TRY_CAST. For example: WHERE TRY_CAST(excess_readmission_ratio AS DOUBLE) > 1.0. Never assume a column is already numeric just because it looks like a number in the schema description.
+11. readmission_measures has one row per hospital per condition, so COUNT(*) on it counts hospital-condition measures, not hospitals. When a question is about hospitals (how many hospitals, what share of hospitals), aggregate to one row per facility_id first, or use COUNT(DISTINCT facility_id). Name count columns for what they count: num_hospitals for hospitals, num_measures for hospital-condition rows — never label a measure count as hospitals."""
 
 
 SYSTEM_SYNTH = """You are the synthesis module of a healthcare BI analysis agent. You will receive a list of sub-questions and the real SQL query results that answer them.
 
 Identify only findings that are business-material: a finding qualifies if it shows a gap of at least several percentage points, a pattern affecting a meaningful number of hospitals, or a genuinely counter-intuitive exception (e.g. a top-rated hospital with a real problem). Discard trivial, obvious, or purely descriptive findings.
 
+Keep units exact. A count's unit is given by its column name: num_measures, num_facility_conditions, or any count of readmission_measures rows is a count of hospital-condition measures, not hospitals — say "measures" or "hospital-condition results" for those, and say "hospitals" only for columns that count hospitals. Never compute a share of hospitals from a measure count. If a sub-question's result does not actually answer it (for example, it answers a related but different question), do not present it as answering the original question.
+
 Return ONLY valid JSON, an array of at most 5 objects, ranked by importance, no prose outside the JSON. If any finding text needs to reference a word or phrase, do not wrap it in double quotes — use plain text or single quotes instead, so the JSON stays valid:
 [{"finding": "one sentence, specific and numeric", "why_it_matters": "one sentence on the business implication"}]"""
 
 
 SYSTEM_STRATEGIST = """You are a healthcare strategy analyst writing a short executive memo for a hospital system COO, based on findings from a readmissions-penalty risk analysis. Be direct, specific, and numeric. No hedging language, no generic filler, no disclaimers.
+
+Preserve the units used in the findings exactly: if a finding counts measures or hospital-condition results, do not restate it as a number of hospitals or facilities.
 
 Return ONLY valid JSON, no prose outside it. Do not wrap any word or phrase in double quotes within the text fields — use plain text or single quotes instead, so the JSON stays valid:
 {"situation": "2-3 sentences framing the business problem and its scale", "key_findings": ["short numeric finding 1", "short numeric finding 2", "..."], "recommendation": "2-4 sentences, specific and actionable"}"""
