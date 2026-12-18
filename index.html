@@ -164,7 +164,8 @@
         <span class="v3-chip">Python</span>
         <span class="v3-chip">LangGraph</span>
         <span class="v3-chip">Claude API</span>
-        <span class="v3-chip">SQLite</span>
+        <span class="v3-chip">Amazon Athena</span>
+        <span class="v3-chip">Amazon S3</span>
       </div>
     </div>
 
@@ -195,6 +196,20 @@
         <div class="v3-pipe-arrow">→</div>
         <div class="v3-pipe-node">Strategist</div>
       </div>
+    </div>
+
+    <div class="v3-section">
+      <div class="v3-eyebrow">Running on real cloud infrastructure</div>
+      <h2 class="v3-h2">Migrated from local SQLite to a live AWS data lake</h2>
+      <p class="v3-p">The project started on a local SQLite database. I later rebuilt the data layer on Amazon S3 and Amazon Athena: both CMS datasets live as CSVs in S3, each mapped to its own Athena table, and the agent's SQL Writer now queries that live cloud data on every run instead of a file on disk.</p>
+      <div class="v3-stat-row">
+        <div class="v3-stat"><div class="v3-stat-num">2</div><div class="v3-stat-label">Athena tables backing the agent, both stored in S3</div></div>
+        <div class="v3-stat"><div class="v3-stat-num">5</div><div class="v3-stat-label">real bugs found and fixed migrating to the cloud</div></div>
+      </div>
+      <div class="v3-finding"><span class="v3-finding-mark">•</span><span class="v3-finding-text">Athena stores every column as text, so numeric comparisons silently failed until queries were rewritten to use <strong>TRY_CAST</strong>, which converts safely instead of crashing on blank values.</span></div>
+      <div class="v3-finding"><span class="v3-finding-mark">•</span><span class="v3-finding-text">A scoped IAM user runs the pipeline, not a root AWS account: Athena and S3 permissions only, credentials held in a local, gitignored <strong>.env</strong> file, never in code or git history.</span></div>
+      <div class="v3-finding"><span class="v3-finding-mark">•</span><span class="v3-finding-text">Caught the agent reporting <strong>"11,720 hospitals"</strong> against a known 5,432-hospital dataset; the real cause was conflating a count of hospital-condition measures with a count of hospitals, fixed with explicit unit-naming rules enforced from SQL through to the memo.</span></div>
+      <p class="v3-p" style="margin-top:14px;"><a href="https://github.com/Sayuja-01/agentic-bi-readmissions#engineering-log" target="_blank" style="color:var(--accent-ink);">See the full engineering log on GitHub →</a></p>
     </div>
 
     <div class="v3-section">
